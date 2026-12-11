@@ -88,13 +88,13 @@ describe("MemoryStore", () => {
     const outsideFile = join(directory, "outside.md");
     writeFileSync(outsideFile, "outside", "utf8");
 
-    expect(() => store.loadFile("../outside.md")).toThrow("非法记忆文件名");
-    expect(() => store.delete(outsideFile)).toThrow("非法记忆文件名");
-    expect(() => store.loadFile("MEMORY.md")).toThrow("非法记忆文件名");
+    expect(() => store.loadFile("../outside.md")).toThrow("Invalid memory filename");
+    expect(() => store.delete(outsideFile)).toThrow("Invalid memory filename");
+    expect(() => store.loadFile("MEMORY.md")).toThrow("Invalid memory filename");
 
     const linkName = "project_link.md";
     symlinkSync(outsideFile, join(directory, ".memory", linkName));
-    expect(() => store.loadFile(linkName)).toThrow("目录之外");
+    expect(() => store.loadFile(linkName)).toThrow("must stay inside the .memory directory");
     expect(store.list()).toHaveLength(0);
     expect(existsSync(outsideFile)).toBe(true);
   });

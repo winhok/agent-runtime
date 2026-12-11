@@ -158,7 +158,7 @@ export class LocalTraceRecorder {
       await appendFile(this.filePath, `${JSON.stringify(event)}\n`, "utf8");
     } catch (error) {
       this.writeFailed = true;
-      console.warn(`  [Trace] 写入失败，已停止记录: ${errorMessage(error)}`);
+      console.warn(`  [Trace] Write failed. Recording stopped: ${errorMessage(error)}`);
     }
   }
 }

@@ -6,9 +6,8 @@ export interface SearchHit {
 }
 
 /**
- * 简单的中英文分词：
- * - 英文 / 数字按非字母数字分隔
- * - 中文按字切分（记忆条目通常很短，这里够用）
+ * Split Latin letters and digits on non-alphanumeric characters.
+ * Treat each Han character in the supported range as an individual token.
  */
 function tokenize(text: string): string[] {
   const tokens: string[] = [];

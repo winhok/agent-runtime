@@ -52,7 +52,7 @@ describe("resolveSubAgentProfile", () => {
 
   it("rejects unknown profile names", () => {
     expect(() => resolveSubAgentProfile({ task: "work", profile: "missing" }, profiles)).toThrow(
-      "未知子 Agent Profile",
+      "Unknown sub-agent profile",
     );
   });
 });

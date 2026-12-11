@@ -76,30 +76,29 @@ export function microcompact(
   return { messages: result, cleared };
 }
 
-const COMPRESS_PROMPT = `你是一个对话压缩系统。你的任务是把 Agent 和用户之间的对话历史压缩成一份结构化摘要，确保后续对话能够无缝继续。
+const COMPRESS_PROMPT = `Condense the conversation between the agent and the user into a structured summary so the conversation can continue.
 
-请严格按照以下模板输出，每个字段都要填写。如果某个字段没有相关内容，写"无"：
+Use the sections below in order. Fill in every section and use the equivalent of "None" for an empty section.
 
-## 用户意图
-（用户在这次对话中想要完成什么）
+## User intent
+(What the user wants to accomplish)
 
-## 已完成的操作
-（Agent 执行了哪些工具调用、产生了什么结果）
+## Completed actions
+(Which tools the agent called and what they returned)
 
-## 关键发现
-（读取的文件内容要点、搜索结果、命令输出中的关键信息）
+## Key findings
+(Important details from files, searches, and command output)
 
-## 当前状态
-（对话进行到哪一步了、还有什么没做完）
+## Current state
+(Where the conversation stands and what remains unfinished)
 
-## 需要保留的细节
-（文件路径、变量名、配置值、错误信息等不能丢失的具体内容）
+## Details to retain
+(Specific file paths, variable names, configuration values, error messages, and other essential details)
 
-注意事项：
-- 用对话中使用的语言（中文或英文）输出
-- 文件路径、UUID、版本号、工具名、toolCallId 和参数等标识符必须原样保留，不要翻译或改写
-- 不要写笼统的概述，只保留具体的、可操作的信息
-- 保留未完成操作、失败原因、用户约束和下一步，不要把计划误写成已完成`;
+- Write the summary in the original language of the conversation, including the section headings.
+- Preserve file paths, UUIDs, versions, tool names, tool call IDs (toolCallId), and arguments verbatim, without translation or rewriting.
+- Keep specific, actionable information.
+- Preserve unfinished work, failure reasons, user constraints, and next steps. Clearly mark planned actions as pending.`;
 
 const CONTEXT_TOKEN_THRESHOLD = 300;
 const KEEP_RECENT_MESSAGES = 6;
@@ -197,12 +196,12 @@ export async function summarize(
   }
 
   const userPrompt = existingSummary
-    ? `## 已有摘要（上一次压缩的结果）\n\n${existingSummary}\n\n## 需要压缩的新对话\n\n${conversationText}`
+    ? `## Previous summary\n\n${existingSummary}\n\n## New conversation to summarize\n\n${conversationText}`
     : conversationText;
 
   const { text, finishReason } = await generateText({
     model,
-    system: `${COMPRESS_PROMPT}\n- 摘要输出不得超过 ${maxOutputTokens} tokens`,
+    system: `${COMPRESS_PROMPT}\n- Limit the summary to ${maxOutputTokens} tokens.`,
     prompt: userPrompt,
     maxOutputTokens,
   });
@@ -243,7 +242,7 @@ export function pruneOldestContext(
   }
   const summary = existingSummary?.trim()
     ? existingSummary
-    : "较早的对话已从活动上下文中移除；完整记录仍保存在持久化会话历史中。";
+    : "Earlier messages were removed from the active context. The full record remains in the persisted session history.";
   return {
     messages: [
       {

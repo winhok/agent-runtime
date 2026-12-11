@@ -17,4 +17,5 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm example
+      - run: node examples/tool-pipeline-agent.mjs
       - run: pnpm pack

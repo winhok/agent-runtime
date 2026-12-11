@@ -55,10 +55,21 @@ describe("context compaction reliability", () => {
   it("uses large tool-call arguments for size and progress checks", async () => {
     const messages = conversationWithLargeToolCall("x".repeat(20_080));
     expect(estimateTokens(messages)).toBeGreaterThan(5_000);
-    const result = await summarize(completionModel("complete summary", "stop"), messages, "", {
+    messages[0] = { role: "user", content: "保留路径 /工作区/记录.md" };
+    const model = completionModel("摘要", "stop");
+    const result = await summarize(model, messages, "此前的摘要", {
       thresholdTokens: 1,
       keepRecentMessages: 2,
     });
+    const prompt = model.doGenerateCalls[0]?.prompt;
+    expect(prompt?.[0]).toMatchObject({
+      role: "system",
+      content: expect.stringContaining("Write the summary in the original language of the conversation"),
+    });
+    expect(prompt?.[0]?.content).toContain("file paths, UUIDs, versions, tool names, tool call IDs (toolCallId), and arguments verbatim");
+    expect(JSON.stringify(prompt?.[1])).toContain("保留路径 /工作区/记录.md");
+    expect(JSON.stringify(prompt?.[1])).toContain("此前的摘要");
+    expect(result.summary).toBe("摘要");
     expect(result.compressedCount).toBeGreaterThan(0);
     expect(estimateTokens(result.messages)).toBeLessThan(estimateTokens(messages));
   });

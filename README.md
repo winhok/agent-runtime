@@ -1,12 +1,36 @@
-# Knolume Runtime
+<div align="center">
 
-English | [简体中文](README.zh-CN.md)
+# Agent Runtime
 
-A composable TypeScript agent runtime for model execution, tools, context, memory, retrieval, guardrails, and sub-agents. Applications supply their own models, prompts, tools, and policies through the `@knolume/runtime` library.
+`@knolume/runtime`
 
-For Node.js applications that need control over tool permissions, context lifecycle, and execution records. Compose the modules you need while keeping product decisions in the host.
+A composable TypeScript runtime for agent loops, tool execution, context, memory, retrieval, guardrails, and sub-agents.
+
+English · [简体中文](README.zh-CN.md)
+
+[![CI](https://github.com/winhok/agent-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/winhok/agent-runtime/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/winhok/agent-runtime)](https://github.com/winhok/agent-runtime/releases)
+[![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
 
 [Quick start](#run-locally) · [Integration](#use-in-an-application) · [Verification](#verification) · [Guardrails](docs/guardrails.md)
+
+</div>
+
+## Runtime layers
+
+```mermaid
+flowchart TD
+    Host["Host application"] --> Protocol["Protocol schemas · requests and events"]
+    Host --> Loop["Agent loop · Vercel AI SDK"]
+    Loop --> Model["Host-selected language model"]
+    Loop --> Context["Context · memory · retrieval · skills"]
+    Loop --> Tools["Tool runtime · registry · execution pipeline"]
+    Tools --> Policy["Host tools · permission policy · approval · hooks"]
+    Loop --> Audit["Run events · traces · usage"]
+```
+
+The host supplies identity, model configuration, tools, and policy. The runtime coordinates each run and exposes the results through API returns, stream events, and optional traces.
 
 ## Core capabilities
 
@@ -29,26 +53,27 @@ For Node.js applications that need control over tool permissions, context lifecy
 Use Node.js 26 and pnpm 12.5.1, as specified in [`package.json`](package.json). Native SQLite dependencies may require a C/C++ build toolchain when no prebuilt binary is available.
 
 ```sh
-git clone https://github.com/winhok/Knolume-runtime.git
-cd Knolume-runtime
+git clone https://github.com/winhok/agent-runtime.git
+cd agent-runtime
 pnpm install --frozen-lockfile
 pnpm build
 pnpm example
+node examples/tool-pipeline-agent.mjs
 ```
 
-The [example](examples/basic-agent.mjs) runs the agent loop with a deterministic model and requires no credentials or network calls. It prints:
+Both examples use a deterministic model and run without credentials or network access.
 
-```text
-Hello from Knolume Runtime!
-run_started → step_started → text_delta → step_finished → run_finished
-```
+| Command | What it demonstrates |
+| --- | --- |
+| `pnpm example` | [Basic agent](examples/basic-agent.mjs) streams an answer and prints the run lifecycle. |
+| `node examples/tool-pipeline-agent.mjs` | [Tool pipeline agent](examples/tool-pipeline-agent.mjs) connects a registry and execution pipeline to `getTools`. A read is allowed, one write receives host approval, and another is rejected before execution. Pre and post hooks transform inputs and outputs, and the example checks its audit log and temporary trace. |
 
 ## Use in an application
 
-Install a versioned package asset from [GitHub Releases](https://github.com/winhok/Knolume-runtime/releases). For `v0.4.0`:
+Install a versioned package asset from [GitHub Releases](https://github.com/winhok/agent-runtime/releases). For `v0.4.0`:
 
 ```sh
-pnpm add https://github.com/winhok/Knolume-runtime/releases/download/v0.4.0/knolume-runtime-0.4.0.tgz
+pnpm add https://github.com/winhok/agent-runtime/releases/download/v0.4.0/knolume-runtime-0.4.0.tgz
 ```
 
 The package has three main entry points:
@@ -59,9 +84,36 @@ import { ToolRegistry, ToolExecutionPipeline } from "@knolume/runtime/tools";
 import { createAgentRunRequestSchema } from "@knolume/runtime/protocol";
 ```
 
-Pass an AI SDK `LanguageModel`, messages, a system prompt, and an `AgentToolRuntime` to `agentLoop`. The tool runtime implements `getTools(selection)`; the application supplies tool implementations and permission/approval policy. See the [runnable example](examples/basic-agent.mjs) and [agent-loop tests](src/harness/agent/loop.spec.ts) for integration examples.
+Pass an AI SDK `LanguageModel`, messages, a system prompt, and an `AgentToolRuntime` to `agentLoop`. The tool runtime implements `getTools(selection)` and connects the agent loop to host-provided tools and policy. See the [tool pipeline example](examples/tool-pipeline-agent.mjs).
+
+With `forceFinalStep: true`, if the run reaches `maxSteps`, the model receives `toolChoice: "none"` on that step. Builds from this source tree also accept `finalStepPrompt` to replace the built-in English instruction for that step.
+
+New context snapshots use an English envelope. `PromptSnapshotState.restore()` also accepts legacy Chinese envelopes and verifies the digest against the persisted body.
 
 The host also owns tenant isolation, credentials, data retention, storage access, and sandbox/network restrictions. Protocol schemas describe requests and events; the host implements the server and durable job lifecycle.
+
+### Vercel AI SDK providers
+
+Install both adapters for this example with `pnpm add @ai-sdk/openai @ai-sdk/anthropic`. The host configures `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` for the selected provider before calling the function.
+
+```ts
+import { anthropic } from "@ai-sdk/anthropic";
+import { openai } from "@ai-sdk/openai";
+import { agentLoop, type AgentLoopOptions } from "@knolume/runtime";
+
+export function runWithProvider(provider: "openai" | "anthropic") {
+  const model: AgentLoopOptions["model"] = provider === "openai"
+    ? openai("gpt-5.4")
+    : anthropic("claude-sonnet-4-6");
+
+  return agentLoop({
+    model,
+    system: "Answer briefly.",
+    messages: [{ role: "user", content: "Explain context compaction." }],
+    toolRuntime: { getTools: () => ({}) },
+  });
+}
+```
 
 ### Guardrails
 
@@ -83,27 +135,17 @@ pnpm test
 pnpm test:coverage
 pnpm build
 pnpm example
+node examples/tool-pipeline-agent.mjs
 pnpm pack
 ```
 
 Coverage uses V8 and includes all production `src/**/*.ts` files, including files not imported by tests, while excluding `*.spec.ts`. Open `coverage/index.html` for details or read `coverage/coverage-summary.json`. Generated reports are ignored by Git.
 
-The 2026-09-21 local snapshot has **151 passing tests across 40 files**:
-
-| Metric | Coverage |
-| --- | ---: |
-| Statements | 79.27% |
-| Branches | 69.97% |
-| Functions | 84.95% |
-| Lines | 82.15% |
-
-Tests cover session recovery, trace redaction and write failures, usage accounting, retrieval diversity, embedding failures/cache isolation, and context truncation/expiry. Remaining gaps include sub-agent orchestration, context views, SQLite search branches, and transport schemas.
-
-Tests use temporary local files/databases, deterministic models, and mocked HTTP. These results do not verify live providers, retrieval quality, current provider prices, or production deployment. Rerun coverage after code changes.
+CI runs the frozen install, typecheck, tests, build, both offline examples, and pack. Tests use temporary local files or databases, deterministic models, and mocked HTTP.
 
 ## Relationship to coding-agent
 
-Knolume Runtime carries forward the reusable core extracted from [coding-agent](https://github.com/winhok/coding-agent), previously named Runframe. Core runtime development continues here; the archived repository preserves the coding application and its CLI, Feishu, and scheduled-task integrations.
+Agent Runtime carries forward the reusable core extracted from [coding-agent](https://github.com/winhok/coding-agent), previously named Runframe. Core runtime development continues here; the archived repository preserves the coding application and its CLI, Feishu, and scheduled-task integrations.
 
 In the historical application, [`src/index.ts`](https://github.com/winhok/coding-agent/blob/main/src/index.ts) starts the CLI, while [`src/main.ts`](https://github.com/winhok/coding-agent/blob/main/src/main.ts) assembles models, tools, configuration, Feishu, and Cron.
 
@@ -123,7 +165,7 @@ The runtime already uses AI SDK 7; ordinary v7 patch upgrades do not require thi
 
 ## Help and contributions
 
-Use [Issues](https://github.com/winhok/Knolume-runtime/issues) for bug reports and feature requests. Include a minimal reproduction, Node.js/pnpm/package versions, and relevant errors; remove credentials and user data.
+Use [Issues](https://github.com/winhok/agent-runtime/issues) for bug reports and feature requests. Include a minimal reproduction, Node.js/pnpm/package versions, and relevant errors; remove credentials and user data.
 
 Focused pull requests are welcome. Add tests for behavior changes, keep English and Chinese documentation aligned for API changes, and run the verification commands above. Maintained by [winhok](https://github.com/winhok).
 

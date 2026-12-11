@@ -93,7 +93,7 @@ export class ToolLoopDetector {
         level: "critical",
         detector: "global_circuit_breaker",
         count: this.history.length,
-        message: `[熔断] 本轮工具调用已达到 ${this.history.length} 次，强制停止`,
+        message: `[Circuit breaker] This run reached ${this.history.length} tool calls and was stopped`,
       };
     }
 
@@ -104,7 +104,7 @@ export class ToolLoopDetector {
         level: "critical",
         detector: "ping_pong",
         count: pingPong,
-        message: `[熔断] 检测到乒乓循环（${pingPong} 次交替），强制停止`,
+        message: `[Circuit breaker] Detected a ping-pong loop (${pingPong} alternations) and stopped the run`,
       };
     }
     if (pingPong >= WARNING_THRESHOLD) {
@@ -113,7 +113,7 @@ export class ToolLoopDetector {
         level: "warning",
         detector: "ping_pong",
         count: pingPong,
-        message: `[警告] 检测到乒乓循环（${pingPong} 次交替），建议换个思路`,
+        message: `[Warning] Detected a ping-pong loop (${pingPong} alternations). Try a different approach`,
       };
     }
 
@@ -127,7 +127,7 @@ export class ToolLoopDetector {
         level: "critical",
         detector: "generic_repeat",
         count: recentCount,
-        message: `[熔断] ${toolName} 相同参数已调用 ${recentCount} 次，强制停止`,
+        message: `[Circuit breaker] ${toolName} was called ${recentCount} times with the same arguments, so the run was stopped`,
       };
     }
     if (recentCount >= WARNING_THRESHOLD) {
@@ -136,7 +136,7 @@ export class ToolLoopDetector {
         level: "warning",
         detector: "generic_repeat",
         count: recentCount,
-        message: `[警告] ${toolName} 相同参数已调用 ${recentCount} 次，你可能陷入了重复`,
+        message: `[Warning] ${toolName} was called ${recentCount} times with the same arguments. You may be stuck in a loop`,
       };
     }
 

@@ -18,7 +18,7 @@ export function resolveSubAgentProfile(
   const name = request.profile ?? (parallel ? "explorer" : "general");
   const profile = profiles[name];
   if (!profile) {
-    throw new Error(`未知子 Agent Profile: ${name}`);
+    throw new Error(`Unknown sub-agent profile: ${name}`);
   }
 
   const profileTools = profile.tools ? new Set(profile.tools) : undefined;

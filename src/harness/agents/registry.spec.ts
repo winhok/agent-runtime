@@ -17,11 +17,11 @@ describe("SubAgentRegistry", () => {
   it("enforces depth and concurrency limits per registry instance", () => {
     const registry = new SubAgentRegistry({ maxSpawnDepth: 1, maxConcurrent: 1 });
 
-    expect(registry.canSpawn(1).reason).toContain("最大嵌套深度 1");
+    expect(registry.canSpawn(1).reason).toContain("maximum nesting depth of 1");
 
     const id = registry.generateId();
     registry.register(runningRun(id));
-    expect(registry.canSpawn(0).reason).toContain("最大并发数 1");
+    expect(registry.canSpawn(0).reason).toContain("concurrency limit of 1");
 
     registry.complete(id, "done");
     expect(registry.get(id)).toMatchObject({ status: "completed", result: "done" });

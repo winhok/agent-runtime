@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { LanguageModelUsage } from "ai";
 
-/** 官方直连实时 API 价格，单位为对应币种 / 1M tokens。 */
+/** Official direct API rates in the listed currency per million tokens. */
 export type PricingCurrency = "USD" | "CNY";
 
 export interface TokenPricingTier {
@@ -16,12 +16,12 @@ export interface TokenPricingTier {
 export interface ModelPricing {
   currency: PricingCurrency;
   tiers: readonly [TokenPricingTier, ...TokenPricingTier[]];
-  /** 对显式缓存额外收取的存储费：对应币种 / 1M cached tokens / hour。 */
+  /** Additional explicit-cache storage cost in the listed currency per million cached tokens per hour. */
   cacheStorage?: number;
 }
 
 export const PRICE_TABLE: Record<string, ModelPricing> = {
-  // Anthropic Claude API；cacheWrite 使用默认 5 分钟 TTL。
+  // Anthropic Claude API. Cache writes use the default five-minute TTL.
   "claude-fable-5": {
     currency: "USD",
     tiers: [{ input: 10, output: 50, cacheWrite: 12.5, cacheRead: 1 }],
@@ -30,7 +30,7 @@ export const PRICE_TABLE: Record<string, ModelPricing> = {
     currency: "USD",
     tiers: [{ input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 }],
   },
-  // Sonnet 5 官方 API 推广价有效至 2026-08-31，之后恢复 3 / 15。
+  // Sonnet 5 promotional API pricing runs through 2026-08-31, then returns to 3 / 15.
   "claude-sonnet-5": {
     currency: "USD",
     tiers: [{ input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.2 }],
@@ -40,7 +40,7 @@ export const PRICE_TABLE: Record<string, ModelPricing> = {
     tiers: [{ input: 1, output: 5, cacheWrite: 1.25, cacheRead: 0.1 }],
   },
 
-  // OpenAI Standard API；超过 272K input tokens 时整次请求按长上下文价计费。
+  // OpenAI Standard API. Requests over 272K input tokens use long-context pricing for the entire request.
   "gpt-5.6-sol": {
     currency: "USD",
     tiers: [
@@ -81,7 +81,7 @@ export const PRICE_TABLE: Record<string, ModelPricing> = {
     ],
   },
 
-  // DeepSeek 官方直连 API；缓存自动建立，不单收写入与存储费。
+  // DeepSeek direct API. Caching is automatic, with no separate write or storage fees.
   "deepseek-v4-flash": {
     currency: "USD",
     tiers: [{ input: 0.14, output: 0.28, cacheWrite: 0, cacheRead: 0.0028 }],
@@ -91,9 +91,9 @@ export const PRICE_TABLE: Record<string, ModelPricing> = {
     tiers: [{ input: 0.435, output: 0.87, cacheWrite: 0, cacheRead: 0.003625 }],
   },
 
-  // 国内厂商官方中国区按量 API，保持人民币原价，不做汇率换算。
-  // Qwen3.7 Plus 2026-05-26 固定快照。当前未加显式 cache_control，
-  // cacheRead 使用隐式缓存价；隐式写入不额外收费，miss 按普通 input 计价。
+  // Official pay-as-you-go APIs for the China region use their listed CNY prices.
+  // Qwen3.7 Plus snapshot dated 2026-05-26. Without explicit cache_control,
+  // cache reads use implicit-cache rates, writes are free, and misses use the standard input rate.
   "qwen3.7-plus-2026-05-26": {
     currency: "CNY",
     tiers: [
@@ -215,7 +215,7 @@ export class UsageTracker implements UsageRecorder {
     );
     const totalInputLike = t.inputTokens + t.cacheReadTokens + t.cacheWriteTokens;
     const hitRate = totalInputLike > 0 ? t.cacheReadTokens / totalInputLike : 0;
-    // 没有 cache 时的"假想成本"：把所有 input-like token 当成 miss 全付
+    // Estimate cost without caching by pricing every input-like token as a cache miss.
     const baselineCost = (() => {
       let c = 0;
       for (const s of this.steps) {

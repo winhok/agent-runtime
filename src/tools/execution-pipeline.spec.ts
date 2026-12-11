@@ -81,7 +81,7 @@ describe("host-owned permission policy", () => {
     const pipeline = new ToolExecutionPipeline(hooks);
     await expect(pipeline.execute(tool, { action: "allowed" }, context, {
       enforcePermissions: true, permissionPolicy, requestApproval,
-    })).resolves.toContain("[拒绝执行]");
+    })).resolves.toBe("[Execution denied] host policy: host_operation");
     expect(permissionPolicy).toHaveBeenCalledWith(tool, { action: "blocked" }, context);
     expect(requestApproval).not.toHaveBeenCalled();
     expect(execute).not.toHaveBeenCalled();

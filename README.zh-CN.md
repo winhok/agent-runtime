@@ -1,12 +1,36 @@
-# Knolume Runtime
+<div align="center">
 
-[English](README.md) | 简体中文
+# Agent Runtime
 
-可组合的 TypeScript Agent 运行时，提供模型执行、工具、上下文、记忆、检索、安全护栏与子 Agent 能力。应用通过 `@knolume/runtime` 库接入自己的模型、提示词、工具和策略。
+`@knolume/runtime`
 
-适用于需要自行控制工具权限、上下文生命周期和执行记录的 Node.js 应用。各模块可以按需组合，宿主保留产品层决策。
+可组合的 TypeScript Agent 运行时，提供模型执行、工具、上下文、记忆、检索、安全护栏与子 Agent 能力。
+
+[English](README.md) · 简体中文
+
+[![CI](https://github.com/winhok/agent-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/winhok/agent-runtime/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/winhok/agent-runtime)](https://github.com/winhok/agent-runtime/releases)
+[![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
 
 [本地运行](#本地运行) · [接入应用](#接入应用) · [验证](#验证) · [安全护栏](docs/guardrails.zh-CN.md)
+
+</div>
+
+## 运行时分层
+
+```mermaid
+flowchart TD
+    Host["宿主应用"] --> Protocol["协议 Schema · 请求与事件"]
+    Host --> Loop["Agent 循环 · Vercel AI SDK"]
+    Loop --> Model["宿主选择的语言模型"]
+    Loop --> Context["上下文 · 记忆 · 检索 · Skills"]
+    Loop --> Tools["工具运行时 · 注册表 · 执行管线"]
+    Tools --> Policy["宿主工具 · 权限策略 · 审批 · Hooks"]
+    Loop --> Audit["运行事件 · 执行轨迹 · 用量"]
+```
+
+宿主提供身份、模型配置、工具和策略。运行时协调每次执行，通过 API 返回值、流式事件和可选轨迹提供结果。
 
 ## 核心能力
 
@@ -29,26 +53,27 @@
 使用 [`package.json`](package.json) 指定的 Node.js 26 和 pnpm 12.5.1。原生 SQLite 依赖在没有可用预编译二进制时，可能需要本地 C/C++ 构建工具链。
 
 ```sh
-git clone https://github.com/winhok/Knolume-runtime.git
-cd Knolume-runtime
+git clone https://github.com/winhok/agent-runtime.git
+cd agent-runtime
 pnpm install --frozen-lockfile
 pnpm build
 pnpm example
+node examples/tool-pipeline-agent.mjs
 ```
 
-[示例](examples/basic-agent.mjs) 使用确定性模型运行 Agent 循环，无需凭证，也不发起网络请求。输出如下：
+两个示例均使用确定性模型，可以离线运行，无需凭证。
 
-```text
-Hello from Knolume Runtime!
-run_started → step_started → text_delta → step_finished → run_finished
-```
+| 命令 | 验证内容 |
+| --- | --- |
+| `pnpm example` | [基础 Agent](examples/basic-agent.mjs) 流式输出回答，并打印运行事件。 |
+| `node examples/tool-pipeline-agent.mjs` | [工具管线 Agent](examples/tool-pipeline-agent.mjs) 通过 `getTools` 接入工具注册表和执行管线。读取直接获准，一次写入经宿主批准，另一次写入在执行前被拒绝。前置与后置 Hook 分别处理输入和输出，示例同时校验审计日志和临时轨迹。 |
 
 ## 接入应用
 
-从 [GitHub Releases](https://github.com/winhok/Knolume-runtime/releases) 安装指定版本的包产物。`v0.4.0` 的安装方式为：
+从 [GitHub Releases](https://github.com/winhok/agent-runtime/releases) 安装指定版本的包产物。`v0.4.0` 的安装方式为：
 
 ```sh
-pnpm add https://github.com/winhok/Knolume-runtime/releases/download/v0.4.0/knolume-runtime-0.4.0.tgz
+pnpm add https://github.com/winhok/agent-runtime/releases/download/v0.4.0/knolume-runtime-0.4.0.tgz
 ```
 
 包提供三个主要入口：
@@ -59,9 +84,36 @@ import { ToolRegistry, ToolExecutionPipeline } from "@knolume/runtime/tools";
 import { createAgentRunRequestSchema } from "@knolume/runtime/protocol";
 ```
 
-向 `agentLoop` 传入 AI SDK 的 `LanguageModel`、消息、系统提示词及 `AgentToolRuntime`。工具运行时实现 `getTools(selection)`；工具实现、权限与审批策略由宿主提供。完整接入方式可参考[可运行示例](examples/basic-agent.mjs)和 [Agent 循环测试](src/harness/agent/loop.spec.ts)。
+向 `agentLoop` 传入 AI SDK 的 `LanguageModel`、消息、系统提示词及 `AgentToolRuntime`。工具运行时实现 `getTools(selection)`，把 Agent 循环接到宿主提供的工具与策略。具体接入方式见[工具管线示例](examples/tool-pipeline-agent.mjs)。
+
+启用 `forceFinalStep: true` 且运行达到 `maxSteps` 时，模型在该步会收到 `toolChoice: "none"`。从当前源码构建的版本还支持用 `finalStepPrompt` 替换该步的内置英文指令。
+
+新上下文快照使用英文封套。`PromptSnapshotState.restore()` 也接受旧版中文封套，并根据存储的原始正文验证摘要。
 
 租户隔离、凭证、数据保留、存储访问，以及沙箱和网络限制也由宿主负责。协议 Schema 定义请求与事件，服务端和持久化任务生命周期由宿主实现。
+
+### Vercel AI SDK 模型接入
+
+本例使用 `pnpm add @ai-sdk/openai @ai-sdk/anthropic` 安装两种适配器。宿主在调用前配置所选服务对应的 `OPENAI_API_KEY` 或 `ANTHROPIC_API_KEY`。
+
+```ts
+import { anthropic } from "@ai-sdk/anthropic";
+import { openai } from "@ai-sdk/openai";
+import { agentLoop, type AgentLoopOptions } from "@knolume/runtime";
+
+export function runWithProvider(provider: "openai" | "anthropic") {
+  const model: AgentLoopOptions["model"] = provider === "openai"
+    ? openai("gpt-5.4")
+    : anthropic("claude-sonnet-4-6");
+
+  return agentLoop({
+    model,
+    system: "Answer briefly.",
+    messages: [{ role: "user", content: "Explain context compaction." }],
+    toolRuntime: { getTools: () => ({}) },
+  });
+}
+```
 
 ### 安全护栏
 
@@ -83,27 +135,17 @@ pnpm test
 pnpm test:coverage
 pnpm build
 pnpm example
+node examples/tool-pipeline-agent.mjs
 pnpm pack
 ```
 
 覆盖率使用 V8，统计全部生产源码 `src/**/*.ts`，包括未被测试导入的文件，并排除 `*.spec.ts`。详细报告位于 `coverage/index.html`，机器可读结果位于 `coverage/coverage-summary.json`。生成的报告不纳入 Git。
 
-2026-09-21 本地验证快照：**40 个测试文件、151 个测试全部通过**。
-
-| 指标 | 覆盖率 |
-| --- | ---: |
-| 语句 | 79.27% |
-| 分支 | 69.97% |
-| 函数 | 84.95% |
-| 行 | 82.15% |
-
-测试覆盖会话恢复、轨迹脱敏与写入失败、用量统计、检索多样性、Embedding 失败与缓存隔离，以及上下文裁剪和过期清理。子 Agent 编排、上下文视图、SQLite 搜索分支与传输 Schema 仍有覆盖缺口。
-
-测试使用临时本地文件/数据库、确定性模型与模拟 HTTP。这些结果不代表真实模型服务、检索质量、服务商现价或生产部署已验证。代码变更后应重新测量覆盖率。
+CI 执行锁定依赖安装、类型检查、测试、构建、两个离线示例及打包。测试使用临时本地文件或数据库、确定性模型与模拟 HTTP。
 
 ## 与 coding-agent 的关系
 
-Knolume Runtime 承接从 [coding-agent](https://github.com/winhok/coding-agent)（曾用名 Runframe）抽取的通用核心能力。核心运行时在本仓库继续开发；旧仓库已归档，保留编码应用及其 CLI、飞书和定时任务集成。
+Agent Runtime 承接从 [coding-agent](https://github.com/winhok/coding-agent)（曾用名 Runframe）抽取的通用核心能力。核心运行时在本仓库继续开发；旧仓库已归档，保留编码应用及其 CLI、飞书和定时任务集成。
 
 旧应用的 [`src/index.ts`](https://github.com/winhok/coding-agent/blob/main/src/index.ts) 启动 CLI；[`src/main.ts`](https://github.com/winhok/coding-agent/blob/main/src/main.ts) 组装模型、工具、配置、飞书和 Cron。
 
@@ -123,7 +165,7 @@ npx skills use vercel/ai@migrate-ai-sdk-v6-to-v7
 
 ## 帮助与贡献
 
-通过 [Issues](https://github.com/winhok/Knolume-runtime/issues) 提交问题或功能建议。报告缺陷时请附最小复现、Node.js/pnpm/包版本及相关错误，并移除凭证与用户数据。
+通过 [Issues](https://github.com/winhok/agent-runtime/issues) 提交问题或功能建议。报告缺陷时请附最小复现、Node.js/pnpm/包版本及相关错误，并移除凭证与用户数据。
 
 欢迎提交聚焦的 Pull Request；行为变更应补充测试，API 变更应同步英文和中文文档。提交前运行上面的验证命令。本项目由 [winhok](https://github.com/winhok) 维护。
 

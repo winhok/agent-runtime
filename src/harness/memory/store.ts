@@ -63,7 +63,7 @@ export class MemoryStore {
     const filePath = this.resolveMemoryPath(filename);
 
     if (!existing && fs.existsSync(filePath)) {
-      throw new Error(`记忆文件名冲突: ${filename}`);
+      throw new Error(`Memory filename conflict: ${filename}`);
     }
 
     const now = Date.now();
@@ -96,7 +96,7 @@ export class MemoryStore {
       lines[existingIdx] = newLine;
     } else {
       if (lines.length >= MAX_INDEX_LINES) {
-        console.log(`[memory] 索引已达 ${MAX_INDEX_LINES} 行上限，移除最早的条目`);
+        console.log(`[memory] The index reached the ${MAX_INDEX_LINES}-line limit. Removing the oldest entry`);
         const firstEntry = lines.findIndex((l) => l.startsWith("- "));
         if (firstEntry >= 0) lines.splice(firstEntry, 1);
       }
@@ -136,7 +136,7 @@ export class MemoryStore {
   loadIndex(): string {
     this.init();
     const raw = fs.readFileSync(this.indexPath, "utf-8");
-    return raw.length > MAX_FILE_CHARS ? `${raw.slice(0, MAX_FILE_CHARS)}\n...(已截断)` : raw;
+    return raw.length > MAX_FILE_CHARS ? `${raw.slice(0, MAX_FILE_CHARS)}\n...(truncated)` : raw;
   }
 
   loadFile(filename: string): string | null {
@@ -144,7 +144,7 @@ export class MemoryStore {
     if (!fs.existsSync(filePath)) return null;
     this.touchReadAt(filePath);
     const raw = fs.readFileSync(filePath, "utf-8");
-    return raw.length > MAX_FILE_CHARS ? `${raw.slice(0, MAX_FILE_CHARS)}\n...(已截断)` : raw;
+    return raw.length > MAX_FILE_CHARS ? `${raw.slice(0, MAX_FILE_CHARS)}\n...(truncated)` : raw;
   }
 
   private touchReadAt(filePath: string): void {
@@ -181,21 +181,21 @@ export class MemoryStore {
     const entries = this.list();
 
     if (entries.length === 0) {
-      return "[记忆系统] 当前没有存储任何记忆。你可以使用 memory 工具来保存重要信息。";
+      return "[Memory] No memories are stored. Use the memory tool to save important information.";
     }
 
     const lines = [
-      `[记忆系统] 共 ${entries.length} 条记忆`,
+      `[Memory] ${entries.length} stored entries`,
       "",
-      "记忆索引：",
+      "Memory index:",
       index,
       "",
-      "使用 memory 工具的 read 操作来读取具体记忆内容；用 search 做 BM25 搜索；用 lint 检查记忆库健康度。",
+      "Use the memory tool’s read operation to read an entry, search for BM25 retrieval, and lint to check the store.",
       "",
-      "记忆使用原则：",
-      "- 记忆是线索，不是事实——使用前先用工具验证（使用宿主提供的工具确认引用内容是否仍然有效）",
-      "- 不存代码能推导的（技术栈、目录结构）、git 能查的（谁改了什么）、文档已经写了的",
-      "- 只存对话中出现的、其他地方推导不出来的信息（用户偏好、纠正反馈、项目决策、外部资源）",
+      "Memory guidelines:",
+      "- Verify remembered information with host-provided tools before relying on it.",
+      "- Skip facts you can recover from code, Git history, or documentation, such as the stack, directory layout, or who changed what.",
+      "- Save information learned in conversation that cannot be recovered elsewhere, such as user preferences, corrections, project decisions, and external resources.",
     ];
     return lines.join("\n");
   }
@@ -242,7 +242,7 @@ export class MemoryStore {
       !filename.endsWith(".md") ||
       (!allowIndex && filename === INDEX_FILE)
     ) {
-      throw new Error(`非法记忆文件名: ${filename}`);
+      throw new Error(`Invalid memory filename: ${filename}`);
     }
 
     const memoryRoot = path.resolve(this.memoryDir);
@@ -265,7 +265,7 @@ export class MemoryStore {
       relativePath.startsWith(`..${path.sep}`) ||
       path.isAbsolute(relativePath)
     ) {
-      throw new Error(`记忆文件不能位于 .memory 目录之外: ${filename}`);
+      throw new Error(`Memory file must stay inside the .memory directory: ${filename}`);
     }
   }
 }

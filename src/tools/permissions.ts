@@ -33,14 +33,14 @@ export function decideToolPermission(
       (capability) => capability === "read" || capability === "state" || capability === "delegate",
     )
   ) {
-    return { level: "allow", reason: "只读、Run 内部状态或服务端受控委派自动放行" };
+    return { level: "allow", reason: "Read-only tools, run-local state changes, and server-controlled delegation are allowed automatically" };
   }
   if (
     tool.capabilities.includes("write") ||
     tool.capabilities.includes("execute") ||
     tool.capabilities.includes("external")
   ) {
-    return { level: "ask", reason: "工具会修改状态，需要用户确认" };
+    return { level: "ask", reason: "This tool changes state and requires approval" };
   }
-  return { level: "ask", reason: "工具风险未知，需要用户确认" };
+  return { level: "ask", reason: "This tool has an unknown risk and requires approval" };
 }
