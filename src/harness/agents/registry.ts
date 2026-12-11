@@ -22,7 +22,7 @@ export class SubAgentRegistry {
     if (currentDepth >= this.config.maxSpawnDepth) {
       return {
         ok: false,
-        reason: `已达最大嵌套深度 ${this.config.maxSpawnDepth}`,
+        reason: `Reached the maximum nesting depth of ${this.config.maxSpawnDepth}`,
       };
     }
 
@@ -30,7 +30,7 @@ export class SubAgentRegistry {
     if (activeCount >= this.config.maxConcurrent) {
       return {
         ok: false,
-        reason: `已达最大并发数 ${this.config.maxConcurrent}，等待现有任务完成`,
+        reason: `Reached the concurrency limit of ${this.config.maxConcurrent}. Wait for existing tasks to finish`,
       };
     }
 

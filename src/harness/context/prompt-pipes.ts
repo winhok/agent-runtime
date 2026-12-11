@@ -20,7 +20,7 @@ export function ragContext(vectorStore: SqliteVectorStore): PromptPipe {
       const size = vectorStore.size();
       if (size === 0) return null;
       const sources = vectorStore.sources();
-      return `[知识库] 已导入 ${size} 个文档片段（来源: ${sources.join(", ")}）。使用 rag_search 工具搜索知识库。`;
+      return `[Knowledge base] Imported ${size} document chunks (sources: ${sources.join(", ")}). Use rag_search to search the knowledge base.`;
     },
   };
 }

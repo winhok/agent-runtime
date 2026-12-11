@@ -159,7 +159,7 @@ export class ToolView<TTool extends ToolDefinition = ToolDefinition> {
       const hint = tool.searchHint ? ` — ${tool.searchHint}` : "";
       return `  - ${tool.name}${hint}`;
     });
-    return `\n以下工具可用，但需要先通过 tool_search 搜索获取完整定义：\n${lines.join("\n")}`;
+    return `\nUse tool_search to retrieve full definitions for these available tools:\n${lines.join("\n")}`;
   }
 
   searchTools(query: string, selection?: ToolSelection): TTool[] {

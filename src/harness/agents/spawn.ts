@@ -57,15 +57,15 @@ function buildSubAgentSystem(
   const activeToolSet = new Set(activeToolNames);
   const deferred = toolRuntime.getDeferredToolSummary?.(selection);
   return [
-    `你是独立执行单个任务的子 Agent，Profile 为 ${profileName}。`,
+    `You are a sub-agent carrying out a single task independently. Your profile is ${profileName}.`,
     profile.systemPrompt,
-    "只处理收到的任务；不要假设主 Agent 的对话历史。需要多个独立信息时可并行调用工具。",
+    "Work only on the assigned task and make no assumptions about the parent agent’s conversation history. You may call tools in parallel for independent lookups.",
     executionContextDescription,
     projectRules,
     ...runtimePromptSections
       .filter((section) => activeToolSet.has(section.requiredTool))
       .map((section) => section.text),
-    `当前可见工具：${activeTools || "无"}`,
+    `Available tools: ${activeTools || "None"}`,
     deferred,
   ]
     .filter(Boolean)
@@ -82,11 +82,11 @@ export async function spawnAgent(
   try {
     resolved = resolveSubAgentProfile(request, ctx.profiles, parallel);
   } catch (error) {
-    return `[spawn] 拒绝: ${error instanceof Error ? error.message : String(error)}`;
+    return `[spawn] Denied: ${error instanceof Error ? error.message : String(error)}`;
   }
 
   const { ok, reason } = ctx.agentRegistry.canSpawn(ctx.currentDepth);
-  if (!ok) return `[spawn] 拒绝: ${reason}`;
+  if (!ok) return `[spawn] Denied: ${reason}`;
 
   const runId = ctx.agentRegistry.generateId();
   const tag = agentTag(index, runId);
@@ -134,7 +134,7 @@ export async function spawnAgent(
         break;
       case "tool_started":
         console.log(
-          `  ${tag} 调用 ${event.tool}(${JSON.stringify(event.input).slice(0, 80)})`,
+          `  ${tag} Calling ${event.tool}(${JSON.stringify(event.input).slice(0, 80)})`,
         );
         break;
       case "loop_detected":
@@ -142,7 +142,7 @@ export async function spawnAgent(
         break;
       case "retry_scheduled":
         console.log(
-          `  ${tag} 模型调用重试 ${event.attempt}/${event.maxRetries}`,
+          `  ${tag} Retrying model call ${event.attempt}/${event.maxRetries}`,
         );
         break;
     }
@@ -158,7 +158,7 @@ export async function spawnAgent(
     });
     ctx.agentRegistry.attachTrace(runId, trace.filePath);
     console.log(
-      `  ${tag} 启动 [${resolved.name}${parallel ? ", 并行只读" : ""}]: ${request.task.slice(0, 50)}`,
+      `  ${tag} Starting [${resolved.name}${parallel ? ", parallel read-only" : ""}]: ${request.task.slice(0, 50)}`,
     );
     const result = await agentLoop({
       guardrails: ctx.guardrails,
@@ -182,11 +182,11 @@ export async function spawnAgent(
       abortSignal: controller.signal,
       forceFinalStep: true,
     });
-    const output = result.text || "(无输出)";
+    const output = result.text || "(No output)";
     ctx.agentRegistry.complete(runId, output, result.stats);
     await trace.finish("completed");
     console.log(
-      `  ${tag} 完成 ✓ (${result.stats.steps} steps, ${result.stats.toolCalls} tools, ${output.length} 字符)`,
+      `  ${tag} Completed (${result.stats.steps} steps, ${result.stats.toolCalls} tool calls, ${output.length} characters)`,
     );
     return output;
   } catch (error) {
@@ -196,9 +196,9 @@ export async function spawnAgent(
     const parentCancelled =
       isAbort && !timedOut && ctx.abortSignal?.aborted === true;
     const errorMessage = parentCancelled
-      ? "父 Run 已取消"
+      ? "Parent run was cancelled"
       : isAbort
-        ? `执行超时 (${timeout / 1000}s)`
+        ? `Execution timed out (${timeout / 1000}s)`
         : error instanceof Error
           ? error.message
           : String(error);
@@ -206,15 +206,15 @@ export async function spawnAgent(
     else ctx.agentRegistry.fail(runId, errorMessage, isAbort);
     await trace?.finish(isAbort ? "cancelled" : "failed", error);
     console.log(
-      `  ${tag} ${parentCancelled ? "取消" : isAbort ? "超时" : "失败"} ✗: ${errorMessage}`,
+      `  ${tag} ${parentCancelled ? "Cancelled" : isAbort ? "Timed out" : "Failed"}: ${errorMessage}`,
     );
     if (parentCancelled) {
       throw controller.signal.reason instanceof Error
         ? controller.signal.reason
         : new DOMException("Parent run aborted", "AbortError");
     }
-    if (isAbort && partialText) return `[部分结果] ${partialText}`;
-    return `[sub-agent 执行失败] ${errorMessage}`;
+    if (isAbort && partialText) return `[Partial result] ${partialText}`;
+    return `[Sub-agent execution failed] ${errorMessage}`;
   } finally {
     clearTimeout(timer);
     ctx.abortSignal?.removeEventListener("abort", abortFromParent);
@@ -230,7 +230,7 @@ export async function spawnParallel(
   if (available <= 0) {
     return requests.map((request) => ({
       task: request.task,
-      result: `[spawn] 拒绝: 已达最大并发数 ${maxConcurrent}`,
+      result: `[spawn] Denied: Reached the concurrency limit of ${maxConcurrent}`,
     }));
   }
 
@@ -238,10 +238,10 @@ export async function spawnParallel(
   const rejected = requests.slice(available);
   if (rejected.length > 0) {
     console.log(
-      `  ⚠ 请求 ${requests.length} 个子 Agent，但最大并发为 ${maxConcurrent}，只执行前 ${toRun.length} 个`,
+      `  Requested ${requests.length} sub-agents with a concurrency limit of ${maxConcurrent}. Running the first ${toRun.length}`,
     );
   }
-  console.log(`\n  ┌─ 派发 ${toRun.length} 个只读子 Agent 并行执行 ─┐`);
+  console.log(`\n  ┌─ Dispatching ${toRun.length} read-only sub-agents in parallel ─┐`);
   const results = await Promise.all(
     toRun.map(async (request, index) => ({
       task: request.task,
@@ -251,9 +251,9 @@ export async function spawnParallel(
   for (const request of rejected) {
     results.push({
       task: request.task,
-      result: `[spawn] 拒绝: 超出最大并发数 ${maxConcurrent}，本次未执行`,
+      result: `[spawn] Denied: Skipped because the concurrency limit of ${maxConcurrent} was exceeded`,
     });
   }
-  console.log(`  └─ 全部完成 (${results.length}/${requests.length}) ─┘\n`);
+  console.log(`  └─ Finished processing requests (${results.length}/${requests.length}) ─┘\n`);
   return results;
 }

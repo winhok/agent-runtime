@@ -69,9 +69,9 @@ export class ToolExecutionPipeline {
       const preResult = await this.hooks.runPre(tool.name, input);
       context.abortSignal?.throwIfAborted();
       if (preResult.action === "block") {
-        const reason = preResult.reason ?? "操作被阻止";
+        const reason = preResult.reason ?? "Operation blocked";
         this.recordAudit(tool.name, input, "blocked", startedAt, reason);
-        return `[Hook 拦截] ${reason}`;
+        return `[Blocked by hook] ${reason}`;
       }
       if (preResult.action === "modify" && preResult.modifiedInput !== undefined) {
         input = preResult.modifiedInput;
@@ -100,14 +100,14 @@ export class ToolExecutionPipeline {
           decision.reason,
           permission,
         );
-        return `[拒绝执行] ${decision.reason}: ${tool.name}`;
+        return `[Execution denied] ${decision.reason}: ${tool.name}`;
       }
       if (decision.level === "ask") {
         if (!options.requestApproval) {
-          const reason = `${decision.reason}，但当前运行环境没有审批通道`;
+          const reason = `${decision.reason}. No approval channel is available in this run`;
           permission = { level: decision.level, approval: "unavailable" };
           this.recordAudit(tool.name, validatedInput, "denied", startedAt, reason, permission);
-          return `[拒绝执行] ${reason}: ${tool.name}`;
+          return `[Execution denied] ${reason}: ${tool.name}`;
         }
         let approved: boolean;
         try {
@@ -128,18 +128,18 @@ export class ToolExecutionPipeline {
             );
             throw error;
           }
-          const reason = `${decision.reason}，审批失败: ${errorMessage(error)}`;
+          const reason = `${decision.reason}. Approval failed: ${errorMessage(error)}`;
           permission = { level: decision.level, approval: "unavailable" };
           this.recordAudit(tool.name, validatedInput, "denied", startedAt, reason, permission);
-          return `[拒绝执行] ${reason}: ${tool.name}`;
+          return `[Execution denied] ${reason}: ${tool.name}`;
         }
         context.abortSignal?.throwIfAborted();
         approval = approved ? "approved" : "rejected";
         if (!approved) {
-          const reason = `用户拒绝: ${decision.reason}`;
+          const reason = `Approval rejected: ${decision.reason}`;
           permission = { level: decision.level, approval };
           this.recordAudit(tool.name, validatedInput, "denied", startedAt, reason, permission);
-          return `[拒绝执行] ${reason}: ${tool.name}`;
+          return `[Execution denied] ${reason}: ${tool.name}`;
         }
       }
       permission = { level: decision.level, approval };
@@ -160,9 +160,9 @@ export class ToolExecutionPipeline {
         const postResult = await this.hooks.runPost(tool.name, validatedInput, output);
         context.abortSignal?.throwIfAborted();
         if (postResult.action === "block") {
-          const reason = postResult.reason ?? "工具输出被阻止";
+          const reason = postResult.reason ?? "Tool output blocked";
           this.recordAudit(tool.name, validatedInput, "blocked", startedAt, reason, permission);
-          return `[Hook 拦截] ${reason}`;
+          return `[Blocked by hook] ${reason}`;
         }
         if (postResult.modifiedOutput !== undefined) {
           output =
@@ -326,7 +326,7 @@ export function truncateResult(text: string, maxChars: number = DEFAULT_MAX_RESU
   const headSize = Math.floor(maxChars * 0.6);
   const tailSize = maxChars - headSize;
   const dropped = text.length - maxChars;
-  return `${text.slice(0, headSize)}\n\n... [省略 ${dropped} 字符] ...\n\n${text.slice(-tailSize)}`;
+  return `${text.slice(0, headSize)}\n\n... [${dropped} characters omitted] ...\n\n${text.slice(-tailSize)}`;
 }
 
 function clipString(value: string): string {

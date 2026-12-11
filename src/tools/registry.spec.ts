@@ -104,7 +104,7 @@ describe("ToolExecutionPipeline", () => {
     );
   });
 
-  it("revalidates hook-modified input before permission and execution", async () => {
+  it("denies a hook-modified input when approval is required but unavailable", async () => {
     const execute = vi.fn(() => Promise.resolve("unsafe"));
     const tool: ExecutableTool<{ command: string }> = {
       name: "external_action",
@@ -122,7 +122,14 @@ describe("ToolExecutionPipeline", () => {
 
     await expect(
       secured.execute(tool, { command: "pwd" }, context, { enforcePermissions: true }),
-    ).resolves.toContain("[拒绝执行]");
+    ).resolves.toBe(
+      "[Execution denied] This tool changes state and requires approval. No approval channel is available in this run: external_action",
+    );
+    expect(secured.getAuditLog()[0]).toMatchObject({
+      input: { command: "blocked-action" },
+      outcome: "denied",
+      permission: { level: "ask", approval: "unavailable" },
+    });
     expect(execute).not.toHaveBeenCalled();
   });
 
@@ -154,7 +161,7 @@ describe("ToolExecutionPipeline", () => {
   });
 
   it("retains the head and tail when truncating output", () => {
-    expect(truncateResult("abcdefghij", 6)).toBe("abc\n\n... [省略 4 字符] ...\n\nhij");
+    expect(truncateResult("abcdefghij", 6)).toBe("abc\n\n... [4 characters omitted] ...\n\nhij");
   });
 
   it("preserves the shared-read and exclusive-mutation coordination", async () => {

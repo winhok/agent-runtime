@@ -307,7 +307,7 @@ export function renderUsageView(tracker: UsageTracker): string {
   const totalCacheable = totals.cacheReadTokens + totals.cacheWriteTokens + totals.inputTokens;
 
   lines.push(bold(color(255, "  Usage Summary")));
-  lines.push(color(244, `  ${totals.steps} 步累计 · ${fmtLocalTimestamp(new Date())}`));
+  lines.push(color(244, `  Totals across ${totals.steps} steps · ${fmtLocalTimestamp(new Date())}`));
   lines.push("");
   lines.push(
     `  ${color(111, "◎")} Input          ${fmtTokens(totals.inputTokens).padStart(8)} tokens`,
@@ -339,7 +339,7 @@ export function renderUsageView(tracker: UsageTracker): string {
     );
   }
   if (totalCacheable === 0) {
-    lines.push(`  ${color(244, "尚无可缓存的 input，多聊几轮再看 :)")}`);
+    lines.push(`  ${color(244, "No cacheable input yet. Check again after a few more turns.")}`);
   }
   return `\n${lines.join("\n")}\n`;
 }

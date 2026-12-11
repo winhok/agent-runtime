@@ -35,7 +35,7 @@ export class TodoManager {
   }
 
   formatForPrompt(): string {
-    if (this.todos.length === 0) return "当前没有计划步骤。";
+    if (this.todos.length === 0) return "No plan steps are currently scheduled.";
     return this.todos.map((todo) => `[${todo.status}] #${todo.id} ${todo.description}`).join("\n");
   }
 

@@ -19,13 +19,13 @@ export function createToolSearchTool(
   return {
     name: "tool_search",
     description:
-      "获取延迟工具的完整定义。传入工具名（从系统提示的延迟工具列表中选取），返回该工具的完整参数 Schema",
+      "Fetch a deferred tool’s full definition. Provide a tool name from the deferred-tool list in the prompt to retrieve its parameter schema.",
     inputSchema: z.object({ query: z.string() }).strict(),
     capabilities: ["read"],
     isConcurrencySafe: true,
     execute: ({ query }) => {
       const results = registry.searchTools(query, selection);
-      if (results.length === 0) return Promise.resolve(`没有找到工具: ${query}`);
+      if (results.length === 0) return Promise.resolve(`No tool found: ${query}`);
       return Promise.resolve(
         results.map((tool) => ({
           name: tool.name,

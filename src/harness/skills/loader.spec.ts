@@ -64,7 +64,7 @@ describe("SkillLoader", () => {
 
     const prompt = loader.buildPromptSection();
     expect(prompt).toContain("code-review — 审查代码");
-    expect(prompt).toContain("适用场景: 用户要求 review 时");
+    expect(prompt).toContain("When to use: 用户要求 review 时");
     expect(prompt).toContain("research — 技术调研");
     expect(prompt).not.toContain("按既定流程执行");
   });

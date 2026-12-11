@@ -37,7 +37,7 @@ describe("project rules", () => {
   it("rejects a target outside the workspace", async () => {
     const workspace = await makeTempDirectory();
 
-    await expect(loadProjectRules(workspace, tmpdir())).rejects.toThrow("工作区之外");
+    await expect(loadProjectRules(workspace, tmpdir())).rejects.toThrow("outside the workspace");
   });
 
   it("does not hide rule read failures", async () => {
@@ -61,6 +61,6 @@ describe("project rules", () => {
     await writeFile(join(outside, "rules.md"), "injected rule");
     await symlink(join(outside, "rules.md"), join(workspace, "AGENTS.md"));
 
-    await expect(loadProjectRules(workspace)).rejects.toThrow("工作区之外");
+    await expect(loadProjectRules(workspace)).rejects.toThrow("outside the workspace");
   });
 });

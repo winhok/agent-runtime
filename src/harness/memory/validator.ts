@@ -43,7 +43,7 @@ export function prepareMemoryLint(
     if (duplicateCount > 1) {
       issues.push({
         kind: "duplicate_name",
-        message: `存在 ${duplicateCount} 条同名记忆，可能需要合并`,
+        message: `${duplicateCount} memories share this name and may need to be merged`,
       });
     }
     const relativePaths: string[] = [];
@@ -93,7 +93,7 @@ export function validateEntry(entry: MemoryEntry, baseDir = "."): ValidationIssu
     if (!fs.existsSync(absolutePath)) {
       issues.push({
         kind: "stale_path",
-        message: `引用的路径不存在：${referencedPath}`,
+        message: `Referenced path does not exist: ${referencedPath}`,
       });
     }
   }
@@ -109,7 +109,7 @@ function validateEntryMetadata(entry: MemoryEntry, now: number = Date.now()): Va
     if (daysSinceLastRead > staleDays) {
       issues.push({
         kind: "never_used",
-        message: `已 ${Math.floor(daysSinceLastRead)} 天没被读过，超过 ${entry.type} 类型的 ${staleDays} 天保质期`,
+        message: `Unread for ${Math.floor(daysSinceLastRead)} days, beyond the ${staleDays}-day limit for ${entry.type} memories`,
       });
     }
   }
@@ -147,7 +147,7 @@ export function lintAll(entries: MemoryEntry[], baseDir = "."): ValidationReport
     if (duplicateCount > 1) {
       issues.push({
         kind: "duplicate_name",
-        message: `存在 ${duplicateCount} 条同名记忆，可能需要合并`,
+        message: `${duplicateCount} memories share this name and may need to be merged`,
       });
     }
     if (issues.length > 0) reports.push({ entry, issues });

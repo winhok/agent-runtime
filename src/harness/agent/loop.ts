@@ -53,6 +53,8 @@ export interface AgentLoopOptions {
   maxRetries?: number;
   abortSignal?: AbortSignal;
   forceFinalStep?: boolean;
+  /** Overrides the instruction on the forced final step when forceFinalStep is enabled. */
+  finalStepPrompt?: string;
 }
 
 export function agentLoop(options: AgentLoopOptions): Promise<AgentLoopResult> {
@@ -83,6 +85,7 @@ async function runAgentLoopCore({
   maxRetries = MAX_RETRIES,
   abortSignal,
   forceFinalStep = false,
+  finalStepPrompt = "You have gathered enough information. Provide a written summary without calling any more tools.",
 }: AgentLoopOptions): Promise<AgentLoopResult> {
   let step = 0;
   let toolCalls = 0;
@@ -107,8 +110,7 @@ async function runAgentLoopCore({
       if (isLastStep) {
         const finalInstruction: ModelMessage = {
           role: "user",
-          content:
-            "你已经收集了足够的信息。请直接输出文字总结，不要再调用任何工具。",
+          content: finalStepPrompt,
         };
         messages.push(finalInstruction);
         appendedMessages.push(finalInstruction);
@@ -171,7 +173,7 @@ async function runAgentLoopCore({
                   } else {
                     const warningMessage: ModelMessage = {
                       role: "user",
-                      content: `[系统提醒] ${detection.message}。请换一个思路解决问题，不要重复同样的操作。`,
+                      content: `[System reminder] ${detection.message}. Try a different approach and avoid repeating the same action.`,
                     };
                     messages.push(warningMessage);
                     appendedMessages.push(warningMessage);

@@ -164,6 +164,57 @@ describe("agentLoop", () => {
     expect(events.map((event) => event.type)).toEqual(["run_started", "run_finished"]);
   });
 
+  it.each([
+    {
+      name: "ordinary step at the budget limit",
+      forceFinalStep: false,
+      finalStepPrompt: "Give the final answer in one sentence.",
+      expected: undefined,
+    },
+    {
+      name: "default forced final step",
+      forceFinalStep: true,
+      finalStepPrompt: undefined,
+      expected: "You have gathered enough information. Provide a written summary without calling any more tools.",
+    },
+    {
+      name: "custom forced final step",
+      forceFinalStep: true,
+      finalStepPrompt: "请给出最终答复。",
+      expected: "请给出最终答复。",
+    },
+  ])("uses the right prompt and tool choice on a $name", async ({ forceFinalStep, finalStepPrompt, expected }) => {
+    const model = new MockLanguageModelV4({
+      doStream: [
+        toolCallStream([{ id: "call-1", name: "echo", input: {} }]),
+        textStream("done"),
+      ],
+    });
+    const result = await agentLoop({
+      model,
+      toolRuntime: new FakeAgentToolRuntime({
+        echo: tool({ inputSchema: jsonSchema({ type: "object" }), execute: () => "echoed" }),
+      }),
+      messages: [{ role: "user", content: "finish" }],
+      system: "test",
+      maxSteps: 2,
+      forceFinalStep,
+      finalStepPrompt,
+    });
+
+    const [first, last] = model.doStreamCalls;
+    expect(first?.toolChoice).toEqual({ type: "auto" });
+    expect(JSON.stringify(first?.prompt)).not.toContain("written summary");
+    if (finalStepPrompt) expect(JSON.stringify(first?.prompt)).not.toContain(finalStepPrompt);
+    expect(last?.toolChoice).toEqual({ type: forceFinalStep ? "none" : "auto" });
+    expect(result.appendedMessages.filter(({ role }) => role === "user")).toEqual(
+      expected ? [{ role: "user", content: expected }] : [],
+    );
+    if (expected) expect(JSON.stringify(last?.prompt)).toContain(expected);
+    if (!forceFinalStep) expect(JSON.stringify(last?.prompt)).not.toContain(finalStepPrompt);
+    expect(result.termination).toBe("completed");
+  });
+
   it("terminates as soon as a model step completes without a tool call", async () => {
     const doStream = vi.fn(() => Promise.resolve(textStream("done")));
     const model = new MockLanguageModelV4({ doStream });

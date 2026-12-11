@@ -19,7 +19,7 @@ export async function loadProjectRules(
   const target = await realpath(resolve(targetDir));
   const targetRelative = relative(workspace, target);
   if (isOutside(targetRelative)) {
-    throw new Error(`不能加载工作区之外的项目规则: ${target}`);
+    throw new Error(`Cannot load project rules outside the workspace: ${target}`);
   }
 
   const directories = [workspace];
@@ -38,15 +38,15 @@ export async function loadProjectRules(
       try {
         const actualPath = await realpath(path);
         if (isOutside(relative(workspace, actualPath))) {
-          throw new Error("规则文件指向工作区之外");
+          throw new Error("Rule file points outside the workspace");
         }
         const handle = await open(actualPath, "r");
         let content: string;
         try {
           const stats = await handle.stat();
-          if (!stats.isFile()) throw new Error("规则路径不是普通文件");
+          if (!stats.isFile()) throw new Error("Rule path is not a regular file");
           if (stats.size > MAX_RULE_FILE_BYTES) {
-            throw new Error(`规则文件超过 ${MAX_RULE_FILE_BYTES} 字节限制`);
+            throw new Error(`Rule file exceeds the ${MAX_RULE_FILE_BYTES}-byte limit`);
           }
           content = await handle.readFile("utf8");
         } finally {
@@ -63,7 +63,7 @@ export async function loadProjectRules(
       } catch (error) {
         if (isMissing(error)) continue;
         throw new Error(
-          `读取项目规则 ${path} 失败: ${error instanceof Error ? error.message : String(error)}`,
+          `Failed to read project rules from ${path}: ${error instanceof Error ? error.message : String(error)}`,
           { cause: error },
         );
       }
@@ -75,12 +75,12 @@ export async function loadProjectRules(
 export function formatProjectRules(rules: readonly ProjectRule[]): string {
   if (rules.length === 0) return "";
   const section = [
-    "# 项目规则",
-    "以下规则按工作区根目录到目标目录排列；后出现的更具体规则优先。",
+    "# Project rules",
+    "Rules are ordered from the workspace root to the target directory. Later, more specific rules take precedence.",
     ...rules.map((rule) => `## ${rule.relativePath}\n\n${rule.content}`),
   ].join("\n\n");
   if (section.length > MAX_RULE_SECTION_CHARS) {
-    throw new Error(`项目规则超过 ${MAX_RULE_SECTION_CHARS} 字符限制`);
+    throw new Error(`Project rules exceed the ${MAX_RULE_SECTION_CHARS}-character limit`);
   }
   return section;
 }

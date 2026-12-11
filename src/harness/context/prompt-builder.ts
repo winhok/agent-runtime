@@ -35,9 +35,20 @@ export interface PromptAssembly {
   sections: PromptSection[];
 }
 
-const EMPTY_SNAPSHOT_TEXT = "（当前没有此类上下文。）";
+const EMPTY_SNAPSHOT_TEXT = "(No context is currently available on this surface.)";
+const SNAPSHOT_HEADERS = {
+  workspace: "[Complete workspace context snapshot] This snapshot supersedes all previous snapshots on this surface.",
+  runtime: "[Complete runtime context snapshot] This snapshot supersedes all previous snapshots on this surface.",
+};
+
+// Persisted sessions may contain the original Chinese envelope and empty body.
+const LEGACY_EMPTY_SNAPSHOT_TEXT = "（当前没有此类上下文。）";
+const LEGACY_SNAPSHOT_HEADERS = {
+  workspace: "[工作区上下文完整快照] 本快照替代此前同 surface 的所有快照。",
+  runtime: "[运行时上下文完整快照] 本快照替代此前同 surface 的所有快照。",
+};
 const SNAPSHOT_WRAPPER_PATTERN =
-  /^<prompt-snapshot surface="(workspace|runtime)" digest="([a-f0-9]{64})">\n\[(工作区上下文|运行时上下文)完整快照\] 本快照替代此前同 surface 的所有快照。\n\n([\s\S]*)\n<\/prompt-snapshot>$/;
+  /^<prompt-snapshot surface="(workspace|runtime)" digest="([a-f0-9]{64})">\n([^\n]*)\n\n([\s\S]*)\n<\/prompt-snapshot>$/;
 
 function joinSections(sections: PromptSection[]): string {
   return sections.map((section) => section.text).join("\n\n");
@@ -47,9 +58,9 @@ function snapshotBody(text: string): string {
   return text || EMPTY_SNAPSHOT_TEXT;
 }
 
-function snapshotDigest(surface: PromptSnapshot["surface"], text: string): string {
+function snapshotDigest(surface: PromptSnapshot["surface"], body: string): string {
   return createHash("sha256")
-    .update(`${surface}\0${snapshotBody(text)}`)
+    .update(`${surface}\0${body}`)
     .digest("hex");
 }
 
@@ -74,7 +85,7 @@ export class PromptBuilder {
     const system = joinSections(sections.filter((section) => section.surface === "system"));
     const snapshots = (["workspace", "runtime"] as const).map((surface) => {
       const text = joinSections(sections.filter((section) => section.surface === surface));
-      return { surface, text, digest: snapshotDigest(surface, text) };
+      return { surface, text, digest: snapshotDigest(surface, snapshotBody(text)) };
     });
     return { system, snapshots, sections };
   }
@@ -91,18 +102,24 @@ export class PromptSnapshotState {
       if (!match) continue;
       const surface = match[1] as PromptSnapshot["surface"];
       const digest = match[2];
-      const label = match[3];
+      const header = match[3];
       const body = match[4];
-      const expectedLabel = surface === "workspace" ? "工作区上下文" : "运行时上下文";
+      const legacy = header === LEGACY_SNAPSHOT_HEADERS[surface];
       if (
-        label !== expectedLabel ||
+        (!legacy && header !== SNAPSHOT_HEADERS[surface]) ||
         digest === undefined ||
         body === undefined ||
         snapshotDigest(surface, body) !== digest
       ) {
         continue;
       }
-      this.digests.set(surface, digest);
+      // Compare a verified legacy clear with the current empty state.
+      this.digests.set(
+        surface,
+        legacy && body === LEGACY_EMPTY_SNAPSHOT_TEXT
+          ? snapshotDigest(surface, EMPTY_SNAPSHOT_TEXT)
+          : digest,
+      );
     }
   }
 
@@ -120,10 +137,9 @@ export class PromptSnapshotState {
 }
 
 export function renderPromptSnapshot(snapshot: PromptSnapshot): ModelMessage {
-  const label = snapshot.surface === "workspace" ? "工作区上下文" : "运行时上下文";
   return {
     role: "user",
-    content: `<prompt-snapshot surface="${snapshot.surface}" digest="${snapshot.digest}">\n[${label}完整快照] 本快照替代此前同 surface 的所有快照。\n\n${snapshotBody(snapshot.text)}\n</prompt-snapshot>`,
+    content: `<prompt-snapshot surface="${snapshot.surface}" digest="${snapshot.digest}">\n${SNAPSHOT_HEADERS[snapshot.surface]}\n\n${snapshotBody(snapshot.text)}\n</prompt-snapshot>`,
   };
 }
 
@@ -141,7 +157,7 @@ export function toolGuide(): PromptPipe {
     name: "toolGuide",
     surface: "system",
     render: (context) =>
-      context.toolNames.size > 0 ? `你有 ${context.toolNames.size} 个已授权工具可用。` : null,
+      context.toolNames.size > 0 ? `You have ${context.toolNames.size} authorized tools available.` : null,
   };
 }
 
@@ -152,7 +168,7 @@ export function deferredTools(): PromptPipe {
     requiresTools: ["tool_search"],
     render: (context) =>
       context.deferredToolSummary
-        ? `如果需要的工具不在当前列表中，使用 tool_search 搜索。${context.deferredToolSummary}`
+        ? `If a tool you need is missing from the current list, use tool_search to find it.${context.deferredToolSummary}`
         : null,
   };
 }
@@ -163,7 +179,7 @@ export function sessionContext(): PromptPipe {
     surface: "system",
     render: (context) =>
       context.sessionMessageCount > 0
-        ? `[会话信息] 当前会话 ${context.sessionId}，已有 ${context.sessionMessageCount} 条历史消息。`
+        ? `[Session info] The current session is ${context.sessionId} and has ${context.sessionMessageCount} previous messages.`
         : null,
   };
 }

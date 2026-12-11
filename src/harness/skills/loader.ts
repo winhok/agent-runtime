@@ -41,7 +41,7 @@ export class SkillView {
 
   buildSkillContent(skill: SkillDefinition, args = ""): string {
     let content = [
-      `Skill 目录: ${skill.dirPath}`,
+      `Skill directory: ${skill.dirPath}`,
       "",
       skill.content.replaceAll(SKILL_DIR_PLACEHOLDER, skill.dirPath),
     ].join("\n");
@@ -51,19 +51,19 @@ export class SkillView {
     if (content.includes("$ARGUMENTS")) {
       return content.replaceAll("$ARGUMENTS", instruction);
     }
-    content += `\n\n用户指令: ${instruction}`;
+    content += `\n\nUser instruction: ${instruction}`;
     return content;
   }
 
   buildPromptSection(): string | null {
     const available = this.listModelInvocable().map((skill) => {
-      const hint = skill.whenToUse ? ` (适用场景: ${skill.whenToUse})` : "";
+      const hint = skill.whenToUse ? ` (When to use: ${skill.whenToUse})` : "";
       return `  ${skill.name} — ${skill.description}${hint}`;
     });
 
     if (available.length === 0) return null;
     return [
-      "可用的 Skills（匹配用户任务时，先调用 skill 工具加载）：",
+      "Available skills. If a skill matches the user task, call the skill tool to load it first:",
       ...available,
     ].join("\n");
   }

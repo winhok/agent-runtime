@@ -6,7 +6,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/winhok/Knolume-runtime.git"
+    "url": "https://github.com/winhok/agent-runtime.git"
   },
   "exports": {
     ".": {
